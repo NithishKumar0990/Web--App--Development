@@ -238,17 +238,17 @@ export default function BlogPost() {
           exit="exit"
         >
           <div className="mx-auto max-w-3xl px-4 py-12">
-            <Link to="/blog" className="mb-8 inline-block font-medium text-blue-600 hover:text-blue-800">
+            <Link to="/blog" className="mb-8 inline-block font-medium text-[#1D4ED8] hover:text-[#C2410C]">
               ← Back to Blog
             </Link>
 
-            <article className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
-              <h1 className="mb-4 text-4xl font-bold text-slate-900">{post.title}</h1>
-              <small className="mb-8 block border-b pb-4 text-slate-500">
+            <article className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-8">
+              <h1 className="mb-4 font-display text-3xl font-bold text-[#111827] sm:text-4xl">{post.title}</h1>
+              <small className="mb-8 block border-b border-[#E5E7EB] pb-4 font-mono text-xs text-[#52525B]">
                 Published on {new Date(post.created_at).toLocaleDateString()}
               </small>
 
-              <div className="prose prose-slate max-w-none leading-loose text-slate-700">
+              <div className="prose prose-slate max-w-none leading-loose text-[#52525B]">
                 {renderPostBody(post.body)}
               </div>
             </article>
