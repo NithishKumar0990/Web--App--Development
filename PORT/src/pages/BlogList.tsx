@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, AnimatePresence, type Variants } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { getApiUrl } from "../utils/api";
 import { useSkeletonTransition } from "../hooks/useSkeletonTransition";
 import { Skeleton, SkeletonBlogCard } from "../components/ui/skeleton";
@@ -13,17 +13,18 @@ type Post = {
   created_at: string;
 };
 
-const fadeVariants: Variants = {
+/** Crossfade animation variants for skeleton → content transition */
+const fadeVariants = {
   hidden: { opacity: 0, y: 8 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.25, ease: [0.25, 0.1, 0.25, 1] as const },
+    transition: { duration: 0.35, ease: [0.25, 0.1, 0.25, 1] as const },
   },
   exit: {
     opacity: 0,
     y: -4,
-    transition: { duration: 0.15, ease: "easeIn" as const },
+    transition: { duration: 0.2, ease: "easeIn" as const },
   },
 };
 
@@ -33,49 +34,39 @@ export default function BlogList() {
   const [error, setError] = useState<string | null>(null);
   const { showSkeleton } = useSkeletonTransition(loading);
 
-  const loadPosts = useCallback(() => {
-    setLoading(true);
-    setError(null);
+  useEffect(() => {
     fetch(getApiUrl("/api/posts"))
       .then((res) => {
         if (!res.ok) {
-          throw new Error(`Server responded with ${res.status}`);
+          throw new Error(`Server responded with ${res.status}: ${res.statusText}`);
         }
         return res.json();
       })
-      .then((data: Post[]) => setPosts(data))
+      .then((data) => setPosts(data))
       .catch((err) => {
         console.error("Error fetching posts:", err);
-        setError("Unable to load blog posts right now. Please try again later.");
+        setError("Could not connect to the backend server. Please verify Laravel is running at http://127.0.0.1:8000.");
       })
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => {
-    loadPosts();
-  }, [loadPosts]);
-
-  if (error) {
-    return (
-      <main className="mx-auto w-full max-w-3xl px-5 py-16 text-center sm:px-8">
-        <h1 className="text-3xl font-bold text-ink">Unable to load posts</h1>
-        <p className="mt-3 text-base text-ink-muted">{error}</p>
-        <button
-          type="button"
-          onClick={loadPosts}
-          className="mt-6 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink/90"
-        >
-          Try again
-        </button>
-      </main>
-    );
-  }
+  if (error) return (
+    <div className="mx-auto max-w-4xl px-4 py-12 text-center">
+      <h1 className="mb-4 text-3xl font-bold text-red-600">Connection Error</h1>
+      <p className="mb-6 text-slate-600">{error}</p>
+      <div className="rounded-xl border border-red-100 bg-red-50 p-6 text-left text-sm text-red-800">
+        <p className="font-semibold mb-2">Troubleshooting Steps:</p>
+        <ul className="list-disc pl-5 space-y-1">
+          <li>Run <code className="bg-red-100 px-1 py-0.5 rounded font-mono font-bold">npm run dev</code> from the root folder to start both frontend and backend concurrently.</li>
+          <li>Or manually start Laravel by running <code className="bg-red-100 px-1 py-0.5 rounded font-mono font-bold">php artisan serve</code> in <code className="bg-red-100 px-1 py-0.5 rounded font-mono font-bold">LaravelProjects/fromInstaller</code>.</li>
+          <li>Make sure database migrations are run: <code className="bg-red-100 px-1 py-0.5 rounded font-mono font-bold">php artisan migrate</code>.</li>
+        </ul>
+      </div>
+    </div>
+  );
 
   return (
-    <main
-      className="mx-auto w-full max-w-3xl flex-1 px-5 py-12 sm:px-8 md:py-16"
-      aria-busy={showSkeleton}
-    >
+    <div className="mx-auto max-w-4xl px-4 py-12" aria-busy={showSkeleton}>
       <AnimatePresence mode="wait">
         {showSkeleton ? (
           <motion.div
@@ -85,6 +76,7 @@ export default function BlogList() {
             animate="visible"
             exit="exit"
           >
+            {/* Title placeholder */}
             <Skeleton className="mb-8 h-10 w-48 rounded-lg" />
             <SkeletonBlogCard count={3} />
           </motion.div>
@@ -96,34 +88,26 @@ export default function BlogList() {
             animate="visible"
             exit="exit"
           >
-            <h1 className="text-3xl font-bold text-ink sm:text-4xl">Writing</h1>
-            <p className="mt-2 text-base text-ink-muted">
-              Technical notes on AI, data engineering, and web development.
-            </p>
+            <h1 className="mb-8 text-4xl font-bold text-slate-900">My Blog</h1>
 
             {posts.length === 0 ? (
-              <p className="mt-10 text-ink-muted">No posts published yet.</p>
+              <p className="text-slate-500">No posts published yet.</p>
             ) : (
-              <div className="mt-10 divide-y divide-rule border-y border-rule">
+              <div className="grid gap-8">
                 {posts.map((p) => (
-                  <article key={p.id} className="py-7">
-                    <time
-                      dateTime={p.created_at}
-                      className="font-mono text-xs font-medium text-ink-muted"
-                    >
-                      {new Date(p.created_at).toLocaleDateString()}
-                    </time>
-                    <h2 className="mt-2 text-xl font-bold text-ink sm:text-2xl">
-                      <Link
-                        to={`/blog/${p.slug}`}
-                        className="transition-colors hover:text-accent"
-                      >
+                  <article
+                    key={p.id}
+                    className="rounded-2xl border border-slate-100 bg-transparent p-6 shadow-sm transition hover:shadow-md"
+                  >
+                    <h2 className="mb-2 text-2xl font-semibold">
+                      <Link to={`/blog/${p.slug}`} className="text-blue-600 hover:text-blue-800">
                         {p.title}
                       </Link>
                     </h2>
-                    {p.excerpt && (
-                      <p className="mt-2 text-sm leading-relaxed text-ink-muted">{p.excerpt}</p>
-                    )}
+                    <p className="mb-4 text-slate-600">{p.excerpt}</p>
+                    <small className="font-medium text-slate-400">
+                      {new Date(p.created_at).toLocaleDateString()}
+                    </small>
                   </article>
                 ))}
               </div>
@@ -131,6 +115,6 @@ export default function BlogList() {
           </motion.div>
         )}
       </AnimatePresence>
-    </main>
+    </div>
   );
 }
