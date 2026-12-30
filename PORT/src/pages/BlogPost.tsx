@@ -1,6 +1,8 @@
-import React, { useEffect, useState, Fragment } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Variants } from "framer-motion";
+import ReactMarkdown from "react-markdown";
+import { ArrowLeft } from "lucide-react";
 import { getApiUrl } from "../utils/api";
 import { useSkeletonTransition } from "../hooks/useSkeletonTransition";
 import { SkeletonBlogDetail } from "../components/ui/skeleton";
@@ -12,249 +14,204 @@ type Post = {
   created_at: string;
 };
 
-const renderInlineCode = (text: string) => {
-  const parts = text.split(/`/g);
-  return parts.map((part, idx) => {
-    if (idx % 2 !== 0) {
-      return (
-        <code
-          key={idx}
-          className="mx-1 rounded bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 font-mono text-[0.85em] text-rose-600 font-semibold"
-        >
-          {part}
-        </code>
-      );
-    }
-    
-    // Parse bold (**) and italic (*) inside the text parts
-    const boldParts = part.split(/\*\*/g);
-    return boldParts.map((boldPart, boldIdx) => {
-      if (boldIdx % 2 !== 0) {
-        return <strong key={boldIdx} className="font-bold text-slate-900">{boldPart}</strong>;
-      }
-      
-      const italicParts = boldPart.split(/\*/g);
-      return italicParts.map((italicPart, italicIdx) => {
-        if (italicIdx % 2 !== 0) {
-          return <em key={italicIdx} className="italic">{italicPart}</em>;
-        }
-        return italicPart;
-      });
-    });
-  });
-};
-
-const renderPostBody = (body: string) => {
-  if (!body) return null;
-
-  // Split by triple backticks to isolate code blocks
-  const blocks = body.split(/```/g);
-
-  return blocks.map((block, blockIdx) => {
-    // If it's a code block (odd index)
-    if (blockIdx % 2 !== 0) {
-      const lines = block.split("\n");
-      let language = "";
-      let code = block;
-
-      if (lines.length > 0 && lines[0].trim().length > 0 && lines[0].trim().length < 15 && !lines[0].includes(" ") && !lines[0].includes(":") && !lines[0].includes(";") && !lines[0].includes("=")) {
-        language = lines[0].trim();
-        code = lines.slice(1).join("\n");
-      }
-
-      // Trim leading/trailing newlines
-      code = code.replace(/^\n+|\n+$/g, "");
-
-      return (
-        <pre
-          key={blockIdx}
-          className="my-6 overflow-x-auto rounded-xl border border-slate-800 bg-slate-900 p-4 font-mono text-sm leading-relaxed text-slate-100 shadow-lg"
-        >
-          {language && (
-            <div className="mb-2 -mt-4 -mx-4 border-b border-slate-800 bg-slate-800/60 px-4 py-1.5 text-xs font-semibold tracking-wider text-slate-400 uppercase select-none">
-              {language}
-            </div>
-          )}
-          <code className="block select-text">{code}</code>
-        </pre>
-      );
-    }
-
-    // It's normal text (even index). Parse line-by-line to properly split headings, lists, and rules.
-    const lines = block.split("\n");
-    const elements: React.ReactNode[] = [];
-    let currentParagraph: string[] = [];
-
-    const flushParagraph = (key: string) => {
-      if (currentParagraph.length > 0) {
-        const paraText = currentParagraph.join(" ").trim();
-        if (paraText) {
-          elements.push(
-            <p key={key} className="mb-4 leading-relaxed text-slate-700">
-              {renderInlineCode(paraText)}
-            </p>
-          );
-        }
-        currentParagraph = [];
-      }
-    };
-
-    lines.forEach((line, lineIdx) => {
-      const trimmed = line.trim();
-
-      // 1. Horizontal Rule
-      if (trimmed === "---") {
-        flushParagraph(`para-${lineIdx}`);
-        elements.push(<hr key={`hr-${lineIdx}`} className="my-6 border-t border-slate-200" />);
-        return;
-      }
-
-      // 2. Headings
-      if (trimmed.startsWith("### ")) {
-        flushParagraph(`para-${lineIdx}`);
-        elements.push(
-          <h3 key={`h3-${lineIdx}`} className="mt-6 mb-3 text-lg font-bold text-slate-900">
-            {renderInlineCode(trimmed.substring(4))}
-          </h3>
-        );
-        return;
-      }
-      if (trimmed.startsWith("## ")) {
-        flushParagraph(`para-${lineIdx}`);
-        elements.push(
-          <h2 key={`h2-${lineIdx}`} className="mt-8 mb-4 text-xl font-bold text-slate-900 border-b border-slate-100 pb-2">
-            {renderInlineCode(trimmed.substring(3))}
-          </h2>
-        );
-        return;
-      }
-      if (trimmed.startsWith("# ")) {
-        flushParagraph(`para-${lineIdx}`);
-        elements.push(
-          <h1 key={`h1-${lineIdx}`} className="mt-10 mb-6 text-2xl font-extrabold text-slate-900">
-            {renderInlineCode(trimmed.substring(2))}
-          </h1>
-        );
-        return;
-      }
-
-      // 3. Bullet list items
-      if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-        flushParagraph(`para-${lineIdx}`);
-        elements.push(
-          <li key={`li-${lineIdx}`} className="ml-6 list-disc pl-1 mb-2 text-slate-700 leading-relaxed">
-            {renderInlineCode(trimmed.substring(2))}
-          </li>
-        );
-        return;
-      }
-
-      // 4. Empty line (Paragraph Break)
-      if (trimmed === "") {
-        flushParagraph(`para-${lineIdx}`);
-        return;
-      }
-
-      // 5. Normal text line accumulation
-      currentParagraph.push(trimmed);
-    });
-
-    flushParagraph(`para-end-${blockIdx}`);
-
-    return <Fragment key={blockIdx}>{elements}</Fragment>;
-  });
-};
-
-/** Crossfade animation variants for skeleton → content transition */
-const fadeVariants = {
+const fadeVariants: Variants = {
   hidden: { opacity: 0, y: 8 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.35, ease: [0.25, 0.1, 0.25, 1] },
+    transition: { duration: 0.25, ease: [0.25, 0.1, 0.25, 1] as const },
   },
   exit: {
     opacity: 0,
     y: -4,
-    transition: { duration: 0.2, ease: "easeIn" },
+    transition: { duration: 0.15, ease: "easeIn" as const },
   },
 };
 
 export default function BlogPost() {
   const { slug } = useParams<{ slug: string }>();
   const [post, setPost] = useState<Post | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { showSkeleton } = useSkeletonTransition(loading);
 
   useEffect(() => {
     if (!slug) return;
+    setLoading(true);
+    setError(null);
+    setNotFound(false);
+
     fetch(getApiUrl(`/api/posts/${slug}`))
       .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Server responded with ${res.status}: ${res.statusText}`);
+        if (res.status === 404) {
+          setNotFound(true);
+          return null;
         }
-        return res.json();
+        if (!res.ok) {
+          throw new Error(`Server responded with ${res.status}`);
+        }
+        return res.json() as Promise<Post>;
       })
-      .then((data) => setPost(data))
+      .then((data) => {
+        if (data) {
+          setPost(data);
+          document.title = `${data.title} — Nithish Kumar L`;
+        }
+      })
       .catch((err) => {
         console.error("Error fetching post:", err);
-        setError("Could not retrieve post. Make sure the Laravel backend server is running and the database is accessible.");
+        setError("Unable to load this post right now. Please try again later.");
       })
       .finally(() => setLoading(false));
   }, [slug]);
 
-  if (error) return (
-    <div className="mx-auto max-w-3xl px-4 py-12 text-center text-red-500">
-      <h1 className="mb-4 text-2xl font-bold">Error Loading Post</h1>
-      <p className="mb-6 text-slate-600">{error}</p>
-      <Link to="/blog" className="inline-block font-medium text-blue-600 hover:text-blue-800">
-        ← Back to Blog
-      </Link>
-    </div>
-  );
+  if (error) {
+    return (
+      <main className="mx-auto w-full max-w-3xl px-5 py-16 text-center sm:px-8">
+        <h1 className="text-2xl font-bold text-ink">Unable to load post</h1>
+        <p className="mt-3 text-ink-muted">{error}</p>
+        <Link to="/blog" className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline">
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to Writing
+        </Link>
+      </main>
+    );
+  }
 
-  if (!showSkeleton && !post) return <div className="p-8 text-center text-xl text-red-500">Post not found</div>;
+  if (!showSkeleton && (notFound || !post)) {
+    return (
+      <main className="mx-auto w-full max-w-3xl px-5 py-16 text-center sm:px-8">
+        <h1 className="text-2xl font-bold text-ink">Post not found</h1>
+        <p className="mt-3 text-ink-muted">This article may have been unpublished or moved.</p>
+        <Link to="/blog" className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline">
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back to Writing
+        </Link>
+      </main>
+    );
+  }
 
   return (
-    <AnimatePresence mode="wait">
-      {showSkeleton ? (
-        <motion.div
-          key="skeleton"
-          variants={fadeVariants}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-          aria-busy="true"
-        >
-          <SkeletonBlogDetail />
-        </motion.div>
-      ) : post ? (
-        <motion.div
-          key="content"
-          variants={fadeVariants}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-        >
-          <div className="mx-auto max-w-3xl px-4 py-12">
-            <Link to="/blog" className="mb-8 inline-block font-medium text-blue-600 hover:text-blue-800">
-              ← Back to Blog
+    <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-12 sm:px-8 md:py-16">
+      <AnimatePresence mode="wait">
+        {showSkeleton ? (
+          <motion.div
+            key="skeleton"
+            variants={fadeVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            aria-busy="true"
+          >
+            <SkeletonBlogDetail />
+          </motion.div>
+        ) : post ? (
+          <motion.div
+            key="content"
+            variants={fadeVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+          >
+            <Link
+              to="/blog"
+              className="mb-8 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              Back to Writing
             </Link>
 
-            <article className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm">
-              <h1 className="mb-4 text-4xl font-bold text-slate-900">{post.title}</h1>
-              <small className="mb-8 block border-b pb-4 text-slate-500">
+            <article className="rounded-2xl border border-rule bg-surface p-6 sm:p-10">
+              <time
+                dateTime={post.created_at}
+                className="font-mono text-xs font-medium text-ink-muted"
+              >
                 Published on {new Date(post.created_at).toLocaleDateString()}
-              </small>
+              </time>
+              <h1 className="mt-3 border-b border-rule pb-6 text-3xl font-bold text-ink sm:text-4xl">
+                {post.title}
+              </h1>
 
-              <div className="prose prose-slate max-w-none leading-loose text-slate-700">
-                {renderPostBody(post.body)}
+              <div className="mt-6 max-w-none leading-relaxed text-ink-muted">
+                <ReactMarkdown
+                  components={{
+                    // Map markdown H1 to H2 so the page keeps a single semantic H1
+                    h1: ({ children }) => (
+                      <h2 className="mb-4 mt-8 text-2xl font-bold text-ink">{children}</h2>
+                    ),
+                    h2: ({ children }) => (
+                      <h2 className="mb-4 mt-8 border-b border-rule pb-2 text-xl font-bold text-ink">
+                        {children}
+                      </h2>
+                    ),
+                    h3: ({ children }) => (
+                      <h3 className="mb-3 mt-6 text-lg font-bold text-ink">{children}</h3>
+                    ),
+                    p: ({ children }) => (
+                      <p className="mb-4 leading-relaxed text-ink-muted">{children}</p>
+                    ),
+                    ul: ({ children }) => (
+                      <ul className="mb-4 ml-6 list-disc space-y-2 text-ink-muted">{children}</ul>
+                    ),
+                    ol: ({ children }) => (
+                      <ol className="mb-4 ml-6 list-decimal space-y-2 text-ink-muted">
+                        {children}
+                      </ol>
+                    ),
+                    li: ({ children }) => <li className="pl-1 leading-relaxed">{children}</li>,
+                    hr: () => <hr className="my-6 border-t border-rule" />,
+                    strong: ({ children }) => (
+                      <strong className="font-semibold text-ink">{children}</strong>
+                    ),
+                    a: ({ href, children }) => (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-accent underline hover:text-accent-hover"
+                      >
+                        {children}
+                      </a>
+                    ),
+                    pre: ({ children }) => (
+                      <pre
+                        tabIndex={0}
+                        className="my-6 overflow-x-auto rounded-xl border border-ink/10 bg-[#0f172a] p-4 font-mono text-sm leading-relaxed text-slate-100"
+                      >
+                        {children}
+                      </pre>
+                    ),
+                    code: ({ className, children }) => {
+                      const isBlock = Boolean(className && className.startsWith("language-"));
+                      if (isBlock) {
+                        const language = className?.replace("language-", "") ?? "";
+                        return (
+                          <>
+                            {language && (
+                              <span className="-mx-4 -mt-4 mb-2 block select-none border-b border-slate-800 bg-slate-800/60 px-4 py-1.5 font-mono text-xs font-medium uppercase tracking-wider text-slate-300">
+                                {language}
+                              </span>
+                            )}
+                            <code className="block select-text">{children}</code>
+                          </>
+                        );
+                      }
+                      return (
+                        <code className="mx-0.5 rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.85em] font-medium text-ink">
+                          {children}
+                        </code>
+                      );
+                    },
+                  }}
+                >
+                  {post.body}
+                </ReactMarkdown>
               </div>
             </article>
-          </div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </main>
   );
 }

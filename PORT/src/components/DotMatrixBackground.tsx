@@ -290,14 +290,33 @@ export default function DotMatrixBackground({
       pointer.active = false;
     };
 
+    let isPaused = false;
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        isPaused = true;
+        if (animationFrameId) {
+          window.cancelAnimationFrame(animationFrameId);
+          animationFrameId = 0;
+        }
+      } else if (isPaused) {
+        isPaused = false;
+        animationFrameId = window.requestAnimationFrame(render);
+      }
+    };
+
     setupCanvas();
-    animationFrameId = window.requestAnimationFrame(render);
+    if (!document.hidden) {
+      animationFrameId = window.requestAnimationFrame(render);
+    } else {
+      isPaused = true;
+    }
 
     window.addEventListener("resize", handleResize);
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
     window.addEventListener("pointerdown", handlePointerMove, { passive: true });
     window.addEventListener("blur", handlePointerLeave);
     document.addEventListener("mouseleave", handlePointerLeave);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.cancelAnimationFrame(animationFrameId);
@@ -306,6 +325,7 @@ export default function DotMatrixBackground({
       window.removeEventListener("pointerdown", handlePointerMove);
       window.removeEventListener("blur", handlePointerLeave);
       document.removeEventListener("mouseleave", handlePointerLeave);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [
     backgroundColor,

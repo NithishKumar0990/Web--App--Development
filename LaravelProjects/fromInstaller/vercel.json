@@ -31,9 +31,9 @@
   ],
   "env": {
     "APP_ENV": "production",
-    "APP_DEBUG": "true",
+    "APP_DEBUG": "false",
     "VIEW_COMPILED_PATH": "/tmp",
-    "CACHE_STORE": "array",
+    "CACHE_STORE": "database",
     "SESSION_DRIVER": "cookie",
     "LOG_CHANNEL": "stderr",
     "APP_SERVICES_CACHE": "/tmp/services.php",

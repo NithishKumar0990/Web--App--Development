@@ -47,7 +47,7 @@
                    style="display: inline-block; margin: 0 8px; color: #0f172a; text-decoration: none; padding: 10px 18px; background: #f1f5f9; border-radius: 6px; font-size: 14px;">
                     GitHub
                 </a>
-                <a href="https://www.linkedin.com/in/nithish-kumar-l-04a998372/"
+                <a href="https://www.linkedin.com/in/nithish-kumar-l-profile-welcome/"
                    style="display: inline-block; margin: 0 8px; color: #0f172a; text-decoration: none; padding: 10px 18px; background: #f1f5f9; border-radius: 6px; font-size: 14px;">
                     LinkedIn
                 </a>

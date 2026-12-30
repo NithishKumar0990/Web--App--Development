@@ -1,140 +1,107 @@
 @import "tailwindcss";
 @import "./components/ui/skeleton/skeleton.css";
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+
+@theme {
+  --color-paper: #fafaf9;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f3f4f6;
+  --color-ink: #111827;
+  --color-ink-muted: #4b5563;
+  --color-ink-subtle: #6b7280;
+  --color-rule: #e5e7eb;
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
+  --color-accent-soft: #eff6ff;
+  --color-success: #047857;
+  --color-danger: #b91c1c;
+
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  color-scheme: light;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
 
 html {
   scroll-behavior: smooth;
+  background-color: var(--color-paper);
 }
 
-@layer utilities {
-  .perspective-1000 {
-    perspective: 1000px;
-  }
-}
-
-/* Ensuring the flip is buttery smooth */
-div[style*="preserve-3d"] {
-  transform-style: preserve-3d;
-}
-
-@layer components {
-  /* Shine/Reflection Animation */
-  .group:hover::before {
-    animation: shine 2s infinite linear;
-  }
-
-  @keyframes shine {
-    0% {
-      transform: translateX(-100%);
-    }
-    100% {
-      transform: translateX(100%);
-    }
-  }
-}
-
-/* ========================================= */
-/*  Glassy Reflection Effect - FIXED         */
-/* ========================================= */
-
-.reflection-effect {
-  position: relative;
-  overflow: hidden;
-}
-
-.reflection-effect::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 10;
-  pointer-events: none;
-
-  /* High-opacity white sheen - actually visible now */
-  background: linear-gradient(
-    110deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.85) 48%,
-    rgba(255, 255, 255, 0.9) 52%,
-    transparent 50%
-  );
-
-  transform: translateX(-120%);
-  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Trigger on group hover */
-.group:hover .reflection-effect::after {
-  transform: translateX(120%);
-}
-
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-}
-::-webkit-scrollbar-track {
-  background: #FDFDFD;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(15, 47, 47, 0.2);
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(15, 47, 47, 0.4);
-}
-
-/* Base scroll container override */
-html, body {
+body {
   margin: 0;
   padding: 0;
-  max-width: 100%;
+  min-height: 100%;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
   overflow-x: clip;
-  height: 100%;
-  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-#main-scroll-container {
-  overflow-y: scroll;
-  scrollbar-gutter: stable;
-  scroll-behavior: auto !important;
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
 }
 
-/* Lenis smooth scroll classes */
-html.lenis,
-html.lenis body {
-  height: auto;
+/* Consistent visible keyboard focus ring */
+:where(a, button, input, textarea, select, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-paper);
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
 }
 
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--color-ink);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 8px;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 16px;
 }
 
-.lenis.lenis-stopped {
-  overflow: hidden;
-}
-
-.lenis.lenis-scrolling iframe {
-  pointer-events: none;
-}
-
-/* Primary Highlight Link Glow pulse */
-.pulse-glow-button {
-  animation: pulse-glow-shadow 2.5s infinite ease-in-out;
-}
-
-@keyframes pulse-glow-shadow {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4), 0 4px 6px -1px rgba(37, 99, 235, 0.1), 0 2px 4px -1px rgba(37, 99, 235, 0.06);
+/* Reduced motion safety net */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
-  50% {
-    box-shadow: 0 0 0 8px rgba(37, 99, 235, 0), 0 10px 15px -3px rgba(37, 99, 235, 0.25), 0 4px 6px -2px rgba(37, 99, 235, 0.05);
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

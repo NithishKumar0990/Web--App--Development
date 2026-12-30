@@ -22,7 +22,7 @@ import { useState, useEffect, useRef } from "react";
  */
 export function useSkeletonTransition(
   isLoading: boolean,
-  minDisplayMs: number = 400
+  minDisplayMs: number = 0
 ): { showSkeleton: boolean } {
   const [showSkeleton, setShowSkeleton] = useState(isLoading);
   const loadStartRef = useRef<number | null>(null);

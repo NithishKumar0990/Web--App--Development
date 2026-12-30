@@ -21,17 +21,19 @@ class PostController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'title' => 'required',
-            'body' => 'required',
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'excerpt' => 'nullable|string|max:500',
+            'body' => 'required|string',
+            'is_published' => 'nullable|boolean',
         ]);
 
         Post::create([
-            'title' => $request->title,
-            'slug' => Str::slug($request->title),
-            'excerpt' => $request->excerpt,
-            'body' => $request->body,
-            'is_published' => $request->is_published ? true : false,
+            'title' => $validated['title'],
+            'slug' => $this->generateUniqueSlug($validated['title']),
+            'excerpt' => $validated['excerpt'] ?? null,
+            'body' => $validated['body'],
+            'is_published' => $request->boolean('is_published'),
         ]);
 
         return redirect()->route('posts.index');
@@ -44,15 +46,40 @@ class PostController extends Controller
 
     public function update(Request $request, Post $post)
     {
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'excerpt' => 'nullable|string|max:500',
+            'body' => 'required|string',
+            'is_published' => 'nullable|boolean',
+        ]);
+
         $post->update([
-            'title' => $request->title,
-            'slug' => Str::slug($request->title),
-            'excerpt' => $request->excerpt,
-            'body' => $request->body,
-            'is_published' => $request->is_published ? true : false,
+            'title' => $validated['title'],
+            'slug' => $this->generateUniqueSlug($validated['title'], $post->id),
+            'excerpt' => $validated['excerpt'] ?? null,
+            'body' => $validated['body'],
+            'is_published' => $request->boolean('is_published'),
         ]);
 
         return redirect()->route('posts.index');
+    }
+
+    private function generateUniqueSlug(string $title, ?int $ignoreId = null): string
+    {
+        $baseSlug = Str::slug($title) ?: 'post';
+        $slug = $baseSlug;
+        $counter = 2;
+
+        while (
+            Post::where('slug', $slug)
+                ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
+                ->exists()
+        ) {
+            $slug = "{$baseSlug}-{$counter}";
+            $counter++;
+        }
+
+        return $slug;
     }
 
     public function destroy(Post $post)

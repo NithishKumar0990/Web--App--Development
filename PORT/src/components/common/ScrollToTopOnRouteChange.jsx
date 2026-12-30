@@ -20,60 +20,15 @@ const ScrollToTopOnRouteChange = () => {
       const savedPosition = savedStr ? parseFloat(savedStr) : 0;
       if (savedPosition <= 0) return;
 
-      let attempts = 0;
-      let lastHeight = 0;
-      let heightStabilizedCount = 0;
-      let intervalId = null;
-
-      const clearEvents = () => {
-        if (intervalId) {
-          clearInterval(intervalId);
-          intervalId = null;
-        }
-        window.removeEventListener('wheel', handleUserInteract);
-        window.removeEventListener('touchmove', handleUserInteract);
-        window.removeEventListener('mousedown', handleUserInteract);
-        window.removeEventListener('keydown', handleUserInteract);
-      };
-
-      const handleUserInteract = () => {
-        clearEvents();
-      };
-
-      window.addEventListener('wheel', handleUserInteract, { passive: true });
-      window.addEventListener('touchmove', handleUserInteract, { passive: true });
-      window.addEventListener('mousedown', handleUserInteract);
-      window.addEventListener('keydown', handleUserInteract);
-
-      intervalId = setInterval(() => {
+      const rafId = requestAnimationFrame(() => {
         if (window.lenis) {
           window.lenis.scrollTo(savedPosition, { immediate: true });
         } else {
           window.scrollTo(0, savedPosition);
         }
+      });
 
-        const currentScroll = window.lenis ? window.lenis.scroll : window.scrollY;
-        const currentHeight = document.documentElement.scrollHeight;
-        const containerHeight = window.innerHeight;
-
-        if (currentHeight === lastHeight) {
-          heightStabilizedCount++;
-        } else {
-          heightStabilizedCount = 0;
-          lastHeight = currentHeight;
-        }
-
-        if (
-          currentScroll >= savedPosition ||
-          (heightStabilizedCount > 10 && currentScroll >= currentHeight - containerHeight - 10) ||
-          attempts > 100
-        ) {
-          clearEvents();
-        }
-        attempts++;
-      }, 50);
-
-      return () => clearEvents();
+      return () => cancelAnimationFrame(rafId);
     } else {
       if (location.hash) {
         const targetId = location.hash.substring(1);

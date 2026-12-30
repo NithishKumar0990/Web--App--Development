@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://web-app-development-port.vercel.app/sitemap.xml

@@ -1,59 +1,55 @@
-import { useState } from "react";
-import { Mail, Phone, User, MessageSquare, Send, CheckCircle, AlertCircle } from "lucide-react";
-import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { Mail, Phone, User, MessageSquare, Send, CheckCircle2, AlertCircle } from "lucide-react";
 import { getApiUrl } from "../utils/api";
+import { PROFILE } from "../data/portfolio";
 
-export default function ContactForm() {
+type ContactFormProps = {
+  headingAs?: "h1" | "h2" | "h3";
+};
+
+export default function ContactForm({ headingAs = "h2" }: ContactFormProps) {
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
     name: "",
     phone: "",
     email: "",
     message: "",
+    website: "", // honeypot field
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const Heading = headingAs;
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    // Reset errors
-    const newErrors: { [key: string]: string } = {};
+    const newErrors: Record<string, string> = {};
 
-    // Name validation
     if (!form.name || form.name.trim().length < 2) {
-      newErrors.name = "Please enter a valid name (min 2 characters)";
+      newErrors.name = "Please enter a valid name (minimum 2 characters).";
     }
 
-    // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!form.email || !emailRegex.test(form.email)) {
-      newErrors.email = "Please enter a valid email address";
+      newErrors.email = "Please enter a valid email address.";
     }
 
-    // Phone validation (if provided)
-    if (form.phone) {
-      const phoneRegex = /^[+]?[\d\s\-()]{10,15}$/;
-      if (!phoneRegex.test(form.phone)) {
-        newErrors.phone = "Please enter a valid phone number (10-15 digits)";
-      }
+    if (form.phone && !/^[+]?[\d\s\-()]{10,15}$/.test(form.phone)) {
+      newErrors.phone = "Please enter a valid phone number (10–15 digits).";
     }
 
-    // Message validation
     if (!form.message || form.message.trim().length < 10) {
-      newErrors.message = "Please enter a valid message (min 10 characters)";
+      newErrors.message = "Please enter a message (minimum 10 characters).";
     }
 
-    // If there are errors, show them and stop
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
     }
 
-    // Clear errors
     setErrors({});
     setError("");
     setLoading(true);
@@ -68,230 +64,272 @@ export default function ContactForm() {
         body: JSON.stringify(form),
       });
 
-      // 🔥 CRITICAL FIX: Check if response is actually JSON
       const contentType = response.headers.get("content-type");
-      const isJson = contentType && contentType.includes("application/json");
+      const isJson = Boolean(contentType && contentType.includes("application/json"));
 
-      let data: any = {};
-
-      if (isJson) {
-        data = await response.json();
-      } else {
-        // Laravel crashed and returned HTML (500 error page)
+      if (!isJson) {
         const text = await response.text();
-        console.error("Laravel returned HTML (not JSON):", text.substring(0, 500));
-        setError(`Server error (${response.status}). Check Laravel logs.`);
-        setLoading(false);
+        console.error("Unexpected non-JSON response:", text.substring(0, 500));
+        setError("Unable to send message right now. Please try again later or email me directly.");
         return;
       }
 
+      const data = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+        errors?: Record<string, string | string[]>;
+      };
+
       if (response.ok && data.success) {
         setSuccess(true);
-        setForm({ name: "", phone: "", email: "", message: "" });
+        setForm({ name: "", phone: "", email: "", message: "", website: "" });
+      } else if (data.errors) {
+        const backendErrors: Record<string, string> = {};
+        Object.entries(data.errors).forEach(([key, value]) => {
+          backendErrors[key] = Array.isArray(value) ? value[0] : String(value);
+        });
+        setErrors(backendErrors);
       } else {
-        // Handle validation errors (422) or other backend errors
-        if (data.errors) {
-          // Laravel validation errors
-          const backendErrors: { [key: string]: string } = {};
-          Object.entries(data.errors).forEach(([key, value]) => {
-            backendErrors[key] = Array.isArray(value) ? value[0] : String(value);
-          });
-          setErrors(backendErrors);
-        } else {
-          setError(data.message || "Failed to send message. Please try again.");
-        }
-        console.error("Server Error:", data);
+        setError(data.error || data.message || "Failed to send message. Please try again.");
       }
-    } catch (err: any) {
-      // This ONLY catches true network failures (server offline, CORS blocked)
+    } catch (err) {
       console.error("Network Error:", err);
-      setError("Network error. Make sure Laravel server is running.");
+      setError("Network error. Unable to reach the server. Please email me directly instead.");
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="mx-auto max-w-xl px-4 py-16">
-      <div className="perspective-1000 w-full">
-        <motion.div
-          className="relative h-[720px] w-full"
-          style={{ transformStyle: "preserve-3d" }}
-          animate={{ rotateY: success ? 180 : 0 }}
-          transition={{ duration: 0.8, ease: "easeInOut" }}
-        >
-          {/* --- FRONT: The Form --- */}
-          <div
-            style={{ backfaceVisibility: "hidden" }}
-            className="absolute inset-0 h-full w-full rounded-2xl bg-slate-100 p-8 shadow-xl"
+  if (success) {
+    return (
+      <div className="mx-auto w-full max-w-xl rounded-2xl border border-rule bg-surface p-8 text-center sm:p-10">
+        <CheckCircle2 size={44} aria-hidden="true" className="mx-auto text-success" />
+        <Heading className="mt-4 text-2xl font-bold text-ink">Message sent</Heading>
+        <p className="mt-2 text-base text-ink-muted" role="status" aria-live="polite">
+          Thanks for reaching out. I will review your message and reply shortly.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSuccess(false)}
+            className="rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink/90"
           >
-            <h1 className="mb-2 text-3xl font-bold text-slate-900">Get In Touch</h1>
-            <p className="mb-8 text-slate-500">
-              Fill in the form below and I'll get back to you soon.
-            </p>
-
-            {/* Server Error Message */}
-            {error && (
-              <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-                <AlertCircle className="mt-0.5 text-red-500" size={20} />
-                <p className="text-sm text-red-600">{error}</p>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-5 bg-white p-6 rounded-2xl border border-slate-200">
-              {/* Name */}
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-600">
-                  Full Name *
-                </label>
-                <div className="relative">
-                  <User size={16} className="absolute left-3 top-3 text-slate-400" />
-                  <input
-                    type="text"
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="John Doe"
-                    className={`w-full rounded-xl border bg-white py-3 pl-10 pr-4 text-sm transition focus:outline-none focus:ring-1 ${
-                      errors.name
-                        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                        : "border-slate-200 focus:border-slate-900 focus:ring-slate-900"
-                    }`}
-                  />
-                </div>
-                {errors.name && (
-                  <p className="mt-1.5 flex items-center gap-1 text-xs text-red-500">
-                    <AlertCircle size={12} />
-                    {errors.name}
-                  </p>
-                )}
-              </div>
-
-              {/* Phone */}
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-600">
-                  Phone Number
-                </label>
-                <div className="relative">
-                  <Phone size={16} className="absolute left-3 top-3 text-slate-400" />
-                  <input
-                    type="tel"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    placeholder="+91 98765 43210"
-                    className={`w-full rounded-xl border bg-white py-3 pl-10 pr-4 text-sm transition focus:outline-none focus:ring-1 ${
-                      errors.phone
-                        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                        : "border-slate-200 focus:border-slate-900 focus:ring-slate-900"
-                    }`}
-                  />
-                </div>
-                {errors.phone && (
-                  <p className="mt-1.5 flex items-center gap-1 text-xs text-red-500">
-                    <AlertCircle size={12} />
-                    {errors.phone}
-                  </p>
-                )}
-              </div>
-
-              {/* Email */}
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-600">
-                  Email Address *
-                </label>
-                <div className="relative">
-                  <Mail size={16} className="absolute left-3 top-3 text-slate-400" />
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder="john@example.com"
-                    className={`w-full rounded-xl border bg-white py-3 pl-10 pr-4 text-sm transition focus:outline-none focus:ring-1 ${
-                      errors.email
-                        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                        : "border-slate-200 focus:border-slate-900 focus:ring-slate-900"
-                    }`}
-                  />
-                </div>
-                {errors.email && (
-                  <p className="mt-1.5 flex items-center gap-1 text-xs text-red-500">
-                    <AlertCircle size={12} />
-                    {errors.email}
-                  </p>
-                )}
-              </div>
-
-              {/* Message */}
-              <div>
-                <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-600">
-                  Your Message *
-                </label>
-                <div className="relative">
-                  <MessageSquare size={16} className="absolute left-3 top-3 text-slate-400" />
-                  <textarea
-                    value={form.message}
-                    onChange={(e) => setForm({ ...form, message: e.target.value })}
-                    rows={4}
-                    placeholder="Hi Nithish, I'd like to discuss..."
-                    className={`w-full resize-none rounded-xl border bg-white py-3 pl-10 pr-4 text-sm transition focus:outline-none focus:ring-1 ${
-                      errors.message
-                        ? "border-red-500 focus:border-red-500 focus:ring-red-500"
-                        : "border-slate-200 focus:border-slate-900 focus:ring-slate-900"
-                    }`}
-                  />
-                </div>
-                {errors.message && (
-                  <p className="mt-1.5 flex items-center gap-1 text-xs text-red-500">
-                    <AlertCircle size={12} />
-                    {errors.message}
-                  </p>
-                )}
-              </div>
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="group flex w-full items-center justify-center gap-3 rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white transition-colors duration-300 hover:bg-slate-800 disabled:opacity-50"
-              >
-                {loading ? (
-                  <>
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    <span>Sending...</span>
-                  </>
-                ) : (
-                  <>
-                    <motion.div
-                      transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                      className="transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-125"
-                    >
-                      <Send size={16} />
-                    </motion.div>
-                    <span>Send Message</span>
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-
-          {/* --- BACK: Success Screen --- */}
-          <div
-            style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-            className="text-powder-blue-600 absolute inset-0 flex h-full w-full flex-col items-center justify-center rounded-2xl bg-white p-8 text-center shadow-xl"
+            Send another message
+          </button>
+          <a
+            href={`mailto:${PROFILE.email}`}
+            className="rounded-lg border border-rule bg-surface px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-subtle"
           >
-            <CheckCircle size={70} className="mb-6 text-green-500" />
-            <h2 className="mb-3 text-3xl font-bold text-slate-900">Message Sent! 🎉</h2>
-            <p className="mb-8 text-lg text-slate-600 opacity-80">
-              Thanks for reaching out. I'll reply as soon as possible.
-            </p>
-            <Link
-              to="/"
-              className="rounded-full bg-green-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-green-700"
-            >
-              ← Back to Home
-            </Link>
-          </div>
-        </motion.div>
+            Email directly
+          </a>
+        </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-xl rounded-2xl border border-rule bg-surface p-6 sm:p-8">
+      <Heading className="text-2xl font-bold text-ink sm:text-3xl">Get in touch</Heading>
+      <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+        Send a message using the form below, or email{" "}
+        <a href={`mailto:${PROFILE.email}`} className="font-medium text-accent hover:underline">
+          {PROFILE.email}
+        </a>
+        .
+      </p>
+
+      {error && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="mt-5 flex items-start gap-2.5 rounded-lg border border-danger/30 bg-red-50 p-3.5 text-sm text-danger"
+        >
+          <AlertCircle size={18} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
+          <p>{error}</p>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+        {/* Hidden honeypot field */}
+        <div className="hidden" aria-hidden="true">
+          <label htmlFor="contact-website">Website</label>
+          <input
+            id="contact-website"
+            type="text"
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            value={form.website}
+            onChange={(e) => setForm({ ...form, website: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="contact-name" className="mb-1.5 block text-sm font-medium text-ink">
+            Full name <span className="text-danger">*</span>
+          </label>
+          <div className="relative">
+            <User
+              size={16}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-3 text-ink-subtle"
+            />
+            <input
+              id="contact-name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              required
+              aria-required="true"
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? "contact-name-error" : undefined}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Your name"
+              className={`w-full rounded-lg border bg-surface py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 ${
+                errors.name
+                  ? "border-danger focus:ring-danger/30"
+                  : "border-rule focus:border-accent focus:ring-accent/20"
+              }`}
+            />
+          </div>
+          {errors.name && (
+            <p id="contact-name-error" role="alert" className="mt-1 text-xs text-danger">
+              {errors.name}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="contact-email" className="mb-1.5 block text-sm font-medium text-ink">
+              Email address <span className="text-danger">*</span>
+            </label>
+            <div className="relative">
+              <Mail
+                size={16}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-3 text-ink-subtle"
+              />
+              <input
+                id="contact-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                aria-required="true"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "contact-email-error" : undefined}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="you@example.com"
+                className={`w-full rounded-lg border bg-surface py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 ${
+                  errors.email
+                    ? "border-danger focus:ring-danger/30"
+                    : "border-rule focus:border-accent focus:ring-accent/20"
+                }`}
+              />
+            </div>
+            {errors.email && (
+              <p id="contact-email-error" role="alert" className="mt-1 text-xs text-danger">
+                {errors.email}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="contact-phone" className="mb-1.5 block text-sm font-medium text-ink">
+              Phone (optional)
+            </label>
+            <div className="relative">
+              <Phone
+                size={16}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-3 text-ink-subtle"
+              />
+              <input
+                id="contact-phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                aria-invalid={Boolean(errors.phone)}
+                aria-describedby={errors.phone ? "contact-phone-error" : undefined}
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="+91 98765 43210"
+                className={`w-full rounded-lg border bg-surface py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 ${
+                  errors.phone
+                    ? "border-danger focus:ring-danger/30"
+                    : "border-rule focus:border-accent focus:ring-accent/20"
+                }`}
+              />
+            </div>
+            {errors.phone && (
+              <p id="contact-phone-error" role="alert" className="mt-1 text-xs text-danger">
+                {errors.phone}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="contact-message" className="mb-1.5 block text-sm font-medium text-ink">
+            Message <span className="text-danger">*</span>
+          </label>
+          <div className="relative">
+            <MessageSquare
+              size={16}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-3 text-ink-subtle"
+            />
+            <textarea
+              id="contact-message"
+              name="message"
+              rows={4}
+              required
+              aria-required="true"
+              aria-invalid={Boolean(errors.message)}
+              aria-describedby={errors.message ? "contact-message-error" : "contact-message-hint"}
+              value={form.message}
+              onChange={(e) => setForm({ ...form, message: e.target.value })}
+              placeholder="Tell me about the role, project, or question..."
+              className={`w-full resize-y rounded-lg border bg-surface py-2.5 pl-9 pr-3 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 ${
+                errors.message
+                  ? "border-danger focus:ring-danger/30"
+                  : "border-rule focus:border-accent focus:ring-accent/20"
+              }`}
+            />
+          </div>
+          {errors.message ? (
+            <p id="contact-message-error" role="alert" className="mt-1 text-xs text-danger">
+              {errors.message}
+            </p>
+          ) : (
+            <p id="contact-message-hint" className="mt-1 text-xs text-ink-muted">
+              Minimum 10 characters. Your details are used only to reply to your inquiry.
+            </p>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-ink px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {loading ? (
+            <>
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              Sending...
+            </>
+          ) : (
+            <>
+              <Send size={15} aria-hidden="true" />
+              Send message
+            </>
+          )}
+        </button>
+      </form>
     </div>
   );
 }

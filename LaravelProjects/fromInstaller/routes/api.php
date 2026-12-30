@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Models\Post;
 use App\Http\Controllers\ContactController;
 
-Route::post('/contact', [ContactController::class, 'send']);
+Route::post('/contact', [ContactController::class, 'send'])->middleware('throttle:5,1');
 
 // Get all published blog posts
 Route::get('/posts', function () {

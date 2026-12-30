@@ -13,6 +13,14 @@ class ContactController extends Controller
 {
     public function send(Request $request)
     {
+        // Silent honeypot check: reject automated bots filling hidden `website` field
+        if ($request->filled('website')) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Message sent successfully!',
+            ], 200);
+        }
+
         try {
             // 1. Validate Input (from Code 2, with custom rules/messages)
             $validated = $request->validate([
@@ -67,12 +75,12 @@ class ContactController extends Controller
             ], 422);
 
         } catch (\Exception $e) {
-            // Handle other errors (from both codes)
+            // Handle other errors without leaking internal details to clients
             Log::error('Contact Form Error: ' . $e->getMessage());
 
             return response()->json([
                 'success' => false,
-                'error' => $e->getMessage()
+                'error' => 'Unable to send message right now. Please try again later.'
             ], 500);
         }
     }

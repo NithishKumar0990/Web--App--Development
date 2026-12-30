@@ -1,22 +1,16 @@
 /**
  * Resolves the absolute or relative API URL for the frontend.
- * Automatically handles local development, trailing slashes, and
- * self-heals production Vercel URLs that might be missing the required "/api" suffix.
+ * Handles local dev, trailing slashes, and prevents double "/api/api/" paths
+ * when callers pass "/api/..." alongside a base URL that ends with "/api".
  */
 export function getApiUrl(endpoint: string): string {
-  let apiBase = (import.meta.env.VITE_API_URL || "").trim();
+  const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  let apiBase = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
 
   if (!apiBase) {
-    // Fallback to relative path (handled by Vite proxy in development)
-    return endpoint;
+    return cleanEndpoint;
   }
 
-  // Remove trailing slashes
-  apiBase = apiBase.replace(/\/$/, "");
-
-  // Self-healing check:
-  // If it's a remote host (production deployment) and doesn't end with '/api',
-  // append '/api' to account for Vercel's PHP routing structure.
   const isLocalhost =
     apiBase.includes("localhost") ||
     apiBase.includes("127.0.0.1") ||
@@ -27,8 +21,10 @@ export function getApiUrl(endpoint: string): string {
     apiBase += "/api";
   }
 
-  // Format endpoint to ensure a leading slash
-  const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const normalizedEndpoint =
+    apiBase.endsWith("/api") && cleanEndpoint.startsWith("/api/")
+      ? cleanEndpoint.slice(4)
+      : cleanEndpoint;
 
-  return `${apiBase}${cleanEndpoint}`;
+  return `${apiBase}${normalizedEndpoint}`;
 }

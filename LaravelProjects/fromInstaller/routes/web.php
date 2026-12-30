@@ -17,18 +17,8 @@ Route::get('/about', [PageController::class, 'about']);
 Route::get('/blog', [PostController::class, 'blogIndex'])->name('blog.index');
 Route::get('/blog/{slug}', [PostController::class, 'blogShow'])->name('blog.show');
 
-// Admin: Manage Projects
-Route::resource('projects', ProjectController::class);
-
-// Admin: Manage Blog Posts
-Route::resource('posts', PostController::class);
-
-use App\Models\Message;
-
-Route::get('/debug/messages', function() {
-    return Message::latest()->get(); // Shows all messages as JSON
-});
-
-Route::get('/debug/posts', function() {
-    return App\Models\Post::all(); // Shows all posts in the database as JSON
+// Admin CRUD: Protected behind authentication middleware
+Route::middleware('auth')->group(function () {
+    Route::resource('projects', ProjectController::class);
+    Route::resource('posts', PostController::class);
 });
