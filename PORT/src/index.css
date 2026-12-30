@@ -1,55 +1,74 @@
 @import "tailwindcss";
 @import "./components/ui/skeleton/skeleton.css";
 
-@theme {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  --color-canvas: #FAFAF9;
-  --color-surface: #FFFFFF;
-  --color-border-subtle: #E5E7EB;
-  --color-ink: #111827;
-  --color-ink-muted: #52525B;
-  --color-accent: #C2410C;
-  --color-accent-secondary: #1D4ED8;
-}
-
-:root {
-  color-scheme: light;
-}
-
 html {
   scroll-behavior: smooth;
-  overflow-x: clip;
   background-color: #FAFAF9;
   color: #111827;
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  max-width: 100%;
-  overflow-x: clip;
-  background-color: #FAFAF9;
-  color: #111827;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer utilities {
+  .perspective-1000 {
+    perspective: 1000px;
+  }
 }
 
-h1,
-h2,
-h3,
-h4,
-.font-display {
-  font-family: var(--font-display);
+/* Ensuring the flip is buttery smooth */
+div[style*="preserve-3d"] {
+  transform-style: preserve-3d;
 }
 
-code,
-pre,
-.font-mono {
-  font-family: var(--font-mono);
+@layer components {
+  /* Shine/Reflection Animation */
+  .group:hover::before {
+    animation: shine 2s infinite linear;
+  }
+
+  @keyframes shine {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(100%);
+    }
+  }
+}
+
+/* ========================================= */
+/*  Glassy Reflection Effect - FIXED         */
+/* ========================================= */
+
+.reflection-effect {
+  position: relative;
+  overflow: hidden;
+}
+
+.reflection-effect::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+  pointer-events: none;
+
+  /* High-opacity white sheen - actually visible now */
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.85) 48%,
+    rgba(255, 255, 255, 0.9) 52%,
+    transparent 50%
+  );
+
+  transform: translateX(-120%);
+  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Trigger on group hover */
+.group:hover .reflection-effect::after {
+  transform: translateX(120%);
 }
 
 /* Custom Scrollbar */
@@ -60,14 +79,32 @@ pre,
   background: #FAFAF9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D4D4D8;
+  background: rgba(17, 24, 39, 0.16);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #A1A1AA;
+  background: rgba(17, 24, 39, 0.32);
 }
 
-/* Lenis smooth scroll compatibility */
+/* Base scroll container override */
+html, body {
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  height: 100%;
+  overflow: hidden;
+  background-color: #FAFAF9;
+  color: #111827;
+}
+
+#main-scroll-container {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  scroll-behavior: auto !important;
+}
+
+/* Lenis smooth scroll classes */
 html.lenis,
 html.lenis body {
   height: auto;
@@ -87,4 +124,40 @@ html.lenis body {
 
 .lenis.lenis-scrolling iframe {
   pointer-events: none;
+}
+
+/* Primary Highlight Link Glow pulse */
+.pulse-glow-button {
+  animation: pulse-glow-shadow 2.5s infinite ease-in-out;
+}
+
+@keyframes pulse-glow-shadow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(194, 65, 12, 0.35), 0 4px 6px -1px rgba(194, 65, 12, 0.1), 0 2px 4px -1px rgba(194, 65, 12, 0.06);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(194, 65, 12, 0), 0 10px 15px -3px rgba(194, 65, 12, 0.22), 0 4px 6px -2px rgba(194, 65, 12, 0.05);
+  }
+}
+
+/* Soft Warm Studio Wash slow breathing drift */
+.studio-wash-breathe {
+  animation: studio-wash-breathe 14s ease-in-out infinite;
+}
+
+@keyframes studio-wash-breathe {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-wash-breathe {
+    animation: none;
+  }
 }
